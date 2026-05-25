@@ -1,0 +1,815 @@
+# index.html
+
+```html
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>無限刷寶 RPG</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Microsoft JhengHei,sans-serif;}
+body{background:#111;color:#fff;overflow:hidden;}
+#topbar{height:60px;background:#222;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-around;border-bottom:2px solid #444;font-size:14px;}
+#map{
+display:grid;
+grid-template-columns:repeat(20,40px);
+grid-template-rows:repeat(12,40px);
+gap:2px;
+justify-content:center;
+padding:10px;
+background:#181818;
+}
+.tile{width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-size:22px;border-radius:8px;}
+.grass{background:#2e7d32;}
+.enemy{background:#7b1f1f;}
+.heal{background:#8e24aa;}
+.shop{background:#1565c0;}
+.portal{background:#00838f;}
+.treasure{background:#ef6c00;}
+.player{outline:3px solid yellow;}
+#bottom{display:flex;height:220px;}
+#log{flex:1;background:#0d0d0d;padding:10px;overflow-y:auto;line-height:1.5;}
+#inventory{width:300px;background:#1c1c1c;border-left:2px solid #444;padding:10px;overflow-y:auto;}
+.item{padding:5px;background:#2a2a2a;margin-bottom:5px;border-radius:8px;}
+#battleBox,#shopBox{
+position:fixed;
+inset:0;
+background:rgba(0,0,0,.85);
+display:none;
+align-items:center;
+justify-content:center;
+z-index:999;
+}
+.panel{
+width:500px;
+background:#222;
+padding:20px;
+border-radius:20px;
+border:3px solid #777;
+}
+button{
+padding:10px;
+border:none;
+border-radius:10px;
+cursor:pointer;
+font-weight:bold;
+margin-top:8px;
+width:100%;
+}
+
+.damageText{
+position:fixed;
+font-weight:bold;
+font-size:28px;
+animation:floatUp 1s forwards;
+pointer-events:none;
+z-index:9999;
+}
+
+@keyframes floatUp{
+0%{opacity:1;transform:translateY(0);}
+100%{opacity:0;transform:translateY(-80px);}
+}
+
+
+body{
+background:
+radial-gradient(circle at top,#2a2a2a,#111);
+}
+
+#topbar{
+backdrop-filter:blur(10px);
+box-shadow:0 0 20px rgba(255,255,255,0.1);
+position:sticky;
+top:0;
+z-index:99;
+}
+
+.tile{
+transition:0.15s;
+box-shadow:inset 0 0 5px rgba(255,255,255,0.08);
+}
+
+.tile:hover{
+transform:scale(1.08);
+filter:brightness(1.15);
+}
+
+.player{
+animation:playerGlow 1s infinite alternate;
+}
+
+@keyframes playerGlow{
+0%{box-shadow:0 0 5px yellow;}
+100%{box-shadow:0 0 25px gold;}
+}
+
+.enemy{
+animation:enemyPulse 1.2s infinite;
+}
+
+@keyframes enemyPulse{
+0%{filter:brightness(1);}
+50%{filter:brightness(1.4);}
+100%{filter:brightness(1);}
+}
+
+.panel{
+box-shadow:0 0 40px rgba(255,255,255,0.15);
+}
+
+button{
+background:linear-gradient(to bottom,#4a4a4a,#2b2b2b);
+color:white;
+transition:0.15s;
+}
+
+button:hover{
+transform:scale(1.05);
+filter:brightness(1.2);
+}
+
+.damageText{
+position:fixed;
+font-size:32px;
+font-weight:bold;
+pointer-events:none;
+animation:damageFloat 1s forwards;
+z-index:99999;
+text-shadow:0 0 10px rgba(255,255,255,0.7);
+}
+
+@keyframes damageFloat{
+0%{
+opacity:1;
+transform:translateY(0) scale(1);
+}
+100%{
+opacity:0;
+transform:translateY(-80px) scale(1.5);
+}
+}
+
+.expBarWrap{
+position:fixed;
+left:0;
+bottom:0;
+width:100%;
+height:10px;
+background:#222;
+z-index:999;
+}
+
+.expBar{
+height:100%;
+background:linear-gradient(to right,#42a5f5,#7e57c2);
+width:0%;
+transition:0.3s;
+}
+
+</style>
+
+
+</head>
+<body>
+
+<div id="topbar">
+<div>❤️ <span id="hp"></span></div>
+<div>⚔️ <span id="atk"></span></div>
+<div>🛡️ <span id="def"></span></div>
+<div>⭐ <span id="level"></span></div>
+<div>✨ <span id="exp"></span></div>
+<div>💰 <span id="gold"></span></div>
+<div>🌎 <span id="floor"></span></div>
+<div>💀 <span id="soul"></span></div>
+<div>🔥 <span id="combo"></span></div>
+<div>🐾 <span id="pet"></span></div>
+</div>
+
+<div id="map"></div>
+
+<div id="bottom">
+<div id="log"></div>
+<div id="inventory">
+<h3>🎒 裝備背包</h3>
+<div id="items"></div>
+</div>
+</div>
+
+<div id="battleBox">
+<div class="panel">
+<h2>⚔️ 自動戰鬥</h2>
+<div id="battleText"></div>
+</div>
+</div>
+
+<div id="shopBox">
+<div class="panel">
+<h2>🏪 商店</h2>
+<div id="shopGold" style="margin:10px 0;font-size:20px;color:#ffd54f;">💰 金幣：0</div>
+<div id="shopItems"></div>
+<button onclick="closeShop()">離開商店</button>
+</div>
+</div>
+
+<script>
+const WIDTH = 20;
+const HEIGHT = 12;
+const map = document.getElementById('map');
+const logBox = document.getElementById('log');
+
+let world = [];
+let battleLoop = null;
+let currentEnemy = null;
+let combo = 0;
+let soul = 0;
+let bossMode = false;
+
+const rarityData = [
+{name:'普通',color:'#ccc',multi:1},
+{name:'稀有',color:'#4fc3f7',multi:1.5},
+{name:'史詩',color:'#ba68c8',multi:2.5},
+{name:'傳說',color:'#ffd54f',multi:4},
+{name:'神話',color:'#ff5252',multi:6}
+];
+
+
+
+const bossWeapons = [
+'👑 滅世魔劍',
+'🔥 地獄龍槍',
+'⚡ 神罰之刃'
+];
+
+const weapons=['木劍','鐵劍','銀劍','雷神劍','龍骨劍'];
+const armors=['布甲','鐵甲','銀甲','龍鱗甲'];
+const skills=['🔥火球','⚡雷擊','❄️冰風暴','☄️隕石','🩸吸血斬','🌪️龍捲風'];
+
+const pets=['🐺狼犬','🐉幼龍','🦊妖狐','🦅雷鷹'];
+
+const events=[
+'✨ 天使祝福：攻擊提升！',
+'😈 惡魔交易：獲得大量金幣！',
+'🎲 神秘骰子：隨機能力提升！',
+'🧪 古老藥水：生命永久增加！'
+];
+
+
+
+const skillTree = {
+fire:false,
+critical:false,
+petMaster:false
+};
+
+const player={
+x:1,y:1,
+hp:100,maxHp:100,
+atk:10,def:2,
+level:1,exp:0,needExp:5,
+gold:0,floor:1,
+crit:5,lifeSteal:0,
+inventory:[],skills:[],pets:[],attackSpeed:700,critDamage:2.5,luckyCoin:0
+};
+
+function log(text){
+const d=document.createElement('div');
+d.innerHTML=text;
+logBox.prepend(d);
+}
+
+function randomTile(){
+const r=Math.random();
+if(r<0.20) return 'enemy';
+if(r<0.25) return 'heal';
+if(r<0.30) return 'shop';
+if(r<0.34) return 'treasure';
+if(r<0.36) return 'portal';
+return 'grass';
+}
+
+function generateWorld(){
+world=[];
+for(let y=0;y<HEIGHT;y++){
+world[y]=[];
+for(let x=0;x<WIDTH;x++){
+world[y][x]=(x===1&&y===1)?'grass':randomTile();
+}
+}
+}
+
+function drawMap(){
+map.innerHTML='';
+for(let y=0;y<HEIGHT;y++){
+for(let x=0;x<WIDTH;x++){
+const tile=document.createElement('div');
+const type=world[y][x];
+tile.className='tile '+type;
+
+if(type==='grass') tile.innerHTML='🌿';
+if(type==='enemy') tile.innerHTML='👾';
+if(type==='heal') tile.innerHTML='💖';
+if(type==='shop') tile.innerHTML='🏪';
+if(type==='portal') tile.innerHTML='🌀';
+if(type==='treasure') tile.innerHTML='🎁';
+
+if(player.x===x&&player.y===y){
+tile.innerHTML='🧙';
+tile.classList.add('player');
+}
+
+map.appendChild(tile);
+}
+}
+updateUI();
+}
+
+function updateUI(){
+id('hp').textContent=`HP ${player.hp}/${player.maxHp}`;
+id('atk').textContent=`ATK ${player.atk}`;
+id('def').textContent=`DEF ${player.def}`;
+id('level').textContent=`Lv ${player.level}`;
+id('exp').textContent=`EXP ${player.exp}/${player.needExp}`;
+id('gold').textContent=`Gold ${player.gold}`;
+id('floor').textContent=`Floor ${player.floor}`;
+id('soul').textContent=`Soul ${soul}`;
+id('combo').textContent=`${combo}`;
+id('pet').textContent=player.pets[0]||'無';
+
+const expPercent=(player.exp/player.needExp)*100;
+const expBar=id('expBar');
+if(expBar){
+expBar.style.width=expPercent+'%';
+}
+
+const items=id('items');
+items.innerHTML='';
+player.inventory.slice(-10).reverse().forEach(v=>{
+const d=document.createElement('div');
+d.className='item';
+d.innerHTML=v;
+items.appendChild(d);
+});
+}
+
+function id(v){return document.getElementById(v);}
+
+function move(dx,dy){
+if(id('battleBox').style.display==='flex') return;
+
+const nx=player.x+dx;
+const ny=player.y+dy;
+
+if(nx<0||ny<0||nx>=WIDTH||ny>=HEIGHT) return;
+
+player.x=nx;
+player.y=ny;
+
+const tile=world[ny][nx];
+
+if(tile==='enemy') startBattle();
+if(tile==='heal') healTile();
+if(tile==='shop') openShop();
+if(tile==='treasure') treasure();
+if(tile==='portal') nextFloor();
+
+drawMap();
+}
+
+function healTile(){
+const heal=30;
+player.hp=Math.min(player.maxHp,player.hp+heal);
+world[player.y][player.x]='grass';
+log(`💖 回復 ${heal} HP`);
+}
+
+function treasure(){
+const g=Math.floor(Math.random()*50)+30;
+player.gold+=g;
+world[player.y][player.x]='grass';
+log(`🎁 發現寶箱 +${g} 金幣`);
+}
+
+function nextFloor(){
+player.floor++;
+player.x=1;
+player.y=1;
+
+
+const soulUpgrade = {
+atk:0,
+hp:0,
+luck:0
+};
+
+function applySoulUpgrade(){
+player.atk += soulUpgrade.atk;
+player.maxHp += soulUpgrade.hp;
+player.luck += soulUpgrade.luck;
+}
+
+applySoulUpgrade();
+generateWorld();
+log(`🌀 進入第 ${player.floor} 層`);
+log(`👾 怪物全面強化！`);
+log(`❤️ 怪物生命提升 ${Math.floor(player.floor*35)}%`);
+log(`⚔️ 怪物攻擊提升 ${Math.floor(player.floor*20)}%`);
+log(`🛡️ 怪物防禦提升 ${Math.floor(player.floor*15)}%`);
+}
+
+function startBattle(){
+bossMode=player.floor%10===0;
+
+const floorScale = 1 + (player.floor * 0.35);
+
+currentEnemy={
+name:bossMode?'👑魔王':'👾怪物',
+hp:Math.floor(((bossMode?300:50)+player.floor*15)*floorScale),
+atk:Math.floor(((bossMode?20:8)+player.floor*2)*floorScale),
+def:Math.floor(((bossMode?6:2)+player.floor)*floorScale)
+};
+
+id('battleBox').style.display='flex';
+
+clearInterval(battleLoop);
+battleLoop=setInterval(playerAttack,player.attackSpeed);
+}
+
+function triggerPet(){
+if(player.pets.length===0) return;
+
+if(Math.random()<0.25){
+const petDamage=Math.floor(player.atk*1.5);
+currentEnemy.hp-=petDamage;
+log(`🐾 ${player.pets[0]} 協助攻擊 ${petDamage} 傷害！`);
+}
+}
+
+function triggerSkill(){
+if(player.skills.length===0) return;
+if(Math.random()<0.12){
+const pet=pets[Math.floor(Math.random()*pets.length)];
+if(!player.pets.includes(pet)){
+player.pets.push(pet);
+log(`🐾 收服寵物 ${pet}`);
+}
+}
+
+if(Math.random()<0.2){
+const s=player.skills[Math.floor(Math.random()*player.skills.length)];
+const dmg=player.atk*2;
+currentEnemy.hp-=dmg; showDamage(dmg,crit); showDamage(dmg, crit);
+log(`✨ ${s} 發動 ${dmg} 傷害`);
+}
+}
+
+
+
+function showDamage(value, crit=false){
+const div = document.createElement('div');
+div.className='damageText';
+
+if(crit){
+div.style.color='gold';
+div.style.fontSize='40px';
+}else{
+div.style.color='white';
+}
+
+div.innerText='-'+value;
+div.style.left=(window.innerWidth/2 + Math.random()*200-100)+'px';
+div.style.top='40%';
+
+document.body.appendChild(div);
+
+setTimeout(()=>div.remove(),1000);
+}
+
+function playerAttack(){
+triggerPet();
+triggerSkill();
+
+const crit=Math.random()<(player.crit/100);
+let dmg=Math.floor(Math.random()*player.atk)+5-currentEnemy.def;
+if(dmg<1)dmg=1;
+
+if(crit){
+dmg=Math.floor(dmg*2.5);
+combo++; if(combo>=3) screenShake();
+}else{
+combo=0;
+}
+
+currentEnemy.hp-=dmg;
+
+const steal=Math.floor(dmg*(player.lifeSteal/100));
+player.hp=Math.min(player.maxHp,player.hp+steal);
+
+if(combo>=5){
+player.gold += 1;
+}
+
+if(currentEnemy.hp<=0){
+winBattle();
+return;
+}
+
+let enemyDmg=Math.floor(Math.random()*currentEnemy.atk)+1-player.def;
+if(enemyDmg<1) enemyDmg=1;
+
+player.hp-=enemyDmg;
+
+if(player.hp<=0){
+gameOver();
+return;
+}
+
+id('battleText').innerHTML=`
+${bossMode?'👑 BOSS戰':'⚔️ 戰鬥中'}<br><br>
+你造成 ${dmg} 傷害 ${crit?'💥':''}<br>
+敵人造成 ${enemyDmg} 傷害<br><br>
+👾 HP ${currentEnemy.hp}<br>
+🧙 HP ${player.hp}
+`;
+
+updateUI();
+}
+
+function rollRarity(){
+const r=Math.random();
+if(r<0.45) return rarityData[0];
+if(r<0.70) return rarityData[1];
+if(r<0.85) return rarityData[2];
+if(r<0.95) return rarityData[3];
+return rarityData[4];
+}
+
+
+
+function screenShake(){
+document.body.animate([
+{ transform:'translate(0px,0px)' },
+{ transform:'translate(-6px,4px)' },
+{ transform:'translate(6px,-4px)' },
+{ transform:'translate(0px,0px)' }
+],{
+duration:180
+});
+}
+
+function randomEvent(){
+if(Math.random()<0.08){
+const e=events[Math.floor(Math.random()*events.length)];
+log(e);
+
+if(e.includes('攻擊')) player.atk += 10;
+if(e.includes('金幣')) player.gold += 100;
+if(e.includes('隨機')){
+player.atk += 5;
+player.def += 5;
+}
+if(e.includes('生命')){
+player.maxHp += 50;
+player.hp = player.maxHp;
+}
+}
+}
+
+
+
+const affixes = [
+{ name:'爆擊', stat:'crit', min:1, max:10 },
+{ name:'吸血', stat:'lifeSteal', min:1, max:8 },
+{ name:'攻速', stat:'attackSpeed', min:5, max:40 },
+{ name:'生命', stat:'maxHp', min:20, max:200 }
+];
+
+function generateAffix(){
+const affix = affixes[Math.floor(Math.random()*affixes.length)];
+const value = Math.floor(Math.random()*(affix.max-affix.min))+affix.min;
+
+return {
+name:affix.name,
+stat:affix.stat,
+value
+};
+}
+
+function dropLoot(){
+if(Math.random()<(0.8 + Math.min(player.floor*0.01,0.15)) ){
+const rarity=rollRarity();
+const w=weapons[Math.floor(Math.random()*weapons.length)];
+const bonus=Math.floor(rarity.multi*3);
+player.atk+=bonus;
+player.crit+=1;
+player.inventory.push(`<span style="color:${rarity.color}">🗡️ ${rarity.name} ${w} ATK+${bonus}</span>`);
+log(`<span style="color:${rarity.color}">🗡️ 獲得 ${rarity.name} ${w}</span>`);
+}
+
+if(Math.random()<(0.6 + Math.min(player.floor*0.01,0.2)) ){
+const rarity=rollRarity();
+const a=armors[Math.floor(Math.random()*armors.length)];
+const bonus=Math.floor(rarity.multi*2);
+player.def+=bonus;
+player.lifeSteal+=0.5;
+player.inventory.push(`<span style="color:${rarity.color}">🛡️ ${rarity.name} ${a} DEF+${bonus}</span>`);
+log(`<span style="color:${rarity.color}">🛡️ 獲得 ${rarity.name} ${a}</span>`);
+}
+
+if(Math.random()<0.2){
+const s=skills[Math.floor(Math.random()*skills.length)];
+if(!player.skills.includes(s)){
+player.skills.push(s);
+log(`✨ 學會技能 ${s}`);
+}
+}
+}
+
+function winBattle(){
+clearInterval(battleLoop);
+id('battleBox').style.display='none';
+
+const gold=Math.floor(Math.random()*(50+player.floor*10))+20;
+const exp=Math.floor(Math.random()*(5+player.floor*0.5))+3;
+
+player.gold+=gold;
+player.exp+=exp;
+soul+=bossMode?10:1;
+
+world[player.y][player.x]='grass';
+
+log(`🏆 勝利 +${gold}金幣 +${exp}EXP`);
+
+randomEvent();
+
+dropLoot();
+
+if(typeof rarity !== 'undefined'){
+if(rarity.name==='傳說'||rarity.name==='神話'){
+legendaryDropEffect('🌈 '+rarity.name+'裝備掉落！');
+}
+}
+levelCheck();
+drawMap();
+}
+
+function levelCheck(){
+while(player.exp>=player.needExp){
+player.exp-=player.needExp;
+player.needExp+=5;
+player.level++;
+player.maxHp+=30;
+player.hp=player.maxHp;
+player.atk+=8;
+player.attackSpeed=Math.max(150,player.attackSpeed-10);
+player.def+=4;
+player.crit+=1;
+log(`⭐ 升級 Lv.${player.level}`);
+
+if(player.level%5===0){
+player.maxHp += 100;
+player.atk += 20;
+log('🌟 突破進化！能力大幅提升！');
+}
+}
+}
+
+function gameOver(){
+clearInterval(battleLoop);
+id('battleText').innerHTML=`
+<h2>💀 遊戲結束</h2>
+到達樓層：${player.floor}<br>
+獲得靈魂：${soul}<br><br>
+重新整理重新開始
+`;
+}
+
+function openShop(){
+id('shopBox').style.display='flex';
+id('shopGold').innerHTML=`💰 金幣：${player.gold}`;
+const shop=id('shopItems');
+shop.innerHTML='';
+
+const items=[
+{name:'⚡ 攻速提升',price:50,desc:'攻速提升',act:()=>player.attackSpeed=Math.max(150,player.attackSpeed-50)},
+{name:'💥 爆傷提升',price:60,desc:'爆擊傷害提升',act:()=>player.critDamage+=0.5},
+{name:'⚔️ 攻擊+5',price:20,desc:'攻擊+5',act:()=>player.atk+=5},
+{name:'🛡️ 防禦+3',price:20,desc:'防禦+3',act:()=>player.def+=3},
+{name:'❤️ 最大HP+20',price:20,desc:'生命+20',act:()=>{player.maxHp+=20;player.hp=player.maxHp;}},
+{name:'✨ EXP+5',price:30,desc:'EXP+5',act:()=>player.exp+=5}
+];
+
+items.forEach(v=>{
+const wrap=document.createElement('div');
+wrap.style.marginBottom='10px';
+wrap.style.padding='8px';
+wrap.style.background='#333';
+wrap.style.borderRadius='10px';
+
+const title=document.createElement('div');
+title.innerHTML=`${v.name} - 💰${v.price}`;
+wrap.appendChild(title);
+
+const amounts=[1,10,100,'MAX'];
+
+amounts.forEach(amount=>{
+const b=document.createElement('button');
+b.style.width='90px';
+b.style.marginRight='5px';
+b.innerHTML=amount==='MAX'?'MAX':`x${amount}`;
+
+b.onclick=()=>{
+let buyCount;
+
+if(amount==='MAX'){
+buyCount=Math.floor(player.gold/v.price);
+}else{
+buyCount=amount;
+}
+
+if(buyCount<=0){
+log('💸 金幣不足');
+return;
+}
+
+const total=v.price*buyCount;
+
+if(player.gold<total){
+log('💸 金幣不足');
+return;
+}
+
+player.gold-=total;
+
+for(let i=0;i<buyCount;i++){
+v.act();
+}
+
+levelCheck();
+updateUI();
+id('shopGold').innerHTML=`💰 金幣：${player.gold}`;
+log(`🏪 購買 ${v.name} x${buyCount}`);
+};
+
+wrap.appendChild(b);
+});
+
+shop.appendChild(wrap);
+});
+}
+
+function closeShop(){
+id('shopBox').style.display='none';
+}
+
+window.addEventListener('keydown',e=>{
+const k=e.key.toLowerCase();
+if(k==='w') move(0,-1);
+if(k==='s') move(0,1);
+if(k==='a') move(-1,0);
+if(k==='d') move(1,0);
+});
+
+if(document.documentElement.requestFullscreen){
+setTimeout(()=>{
+document.documentElement.requestFullscreen().catch(()=>{});
+},500);
+}
+
+generateWorld();
+drawMap();
+
+
+function saveGame(){
+const saveData = {
+player,
+soul,
+combo
+};
+
+localStorage.setItem('infinite_rpg_save', JSON.stringify(saveData));
+}
+
+function loadGame(){
+const raw = localStorage.getItem('infinite_rpg_save');
+if(!raw) return;
+
+const data = JSON.parse(raw);
+
+Object.assign(player, data.player);
+soul = data.soul || 0;
+combo = data.combo || 0;
+
+log('💾 讀取存檔成功');
+}
+
+setInterval(saveGame,3000);
+window.addEventListener('beforeunload', saveGame);
+loadGame();
+
+log('🎮 無限刷寶 RPG 啟動');
+</script>
+</body>
+</html>
+```
